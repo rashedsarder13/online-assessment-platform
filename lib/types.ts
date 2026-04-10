@@ -58,6 +58,38 @@ export interface CandidateExam {
   answers: Record<string, string | string[]>;
   tabSwitchCount: number;
   fullscreenExitCount: number;
+  score?: number;
+  maxScore?: number;
+  percentage?: number;
+  correctAnswers?: number;
+  answeredQuestions?: number;
+}
+
+export interface CandidateExamWithDetails extends CandidateExam {
+  examDetails: Exam;
+}
+
+export interface CandidateExamScore {
+  score: number;
+  maxScore: number;
+  percentage: number;
+  correctAnswers: number;
+  answeredQuestions: number;
+}
+
+export interface CandidateExamCandidateSummary {
+  id: string;
+  name: string;
+  email: string;
+  status: "pending" | "in-progress" | "completed";
+  tabSwitchCount: number;
+  fullscreenExitCount: number;
+  startedAt?: string;
+  completedAt?: string;
+  score?: number;
+  maxScore?: number;
+  percentage?: number;
+  answeredQuestions?: number;
 }
 
 // API Response types

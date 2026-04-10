@@ -23,6 +23,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useAuthStore } from "@/lib/store";
+import { apiPost, getApiErrorMessage } from "@/lib/api-client";
 import type { UserRole } from "@/lib/types";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -56,31 +57,27 @@ export function LoginForm({ role }: LoginFormProps) {
     setError(null);
 
     try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-
-      const result = await response.json();
-
-      if (!result.success) {
-        setError(result.error || "Login failed");
-        return;
-      }
+      const user = await apiPost<{
+        id: string;
+        email: string;
+        name: string;
+        role: UserRole;
+      }>("/api/auth/login", data);
 
       // Check if user role matches the panel they're trying to access
-      if (result.data.role !== role) {
+      if (user.role !== role) {
         setError(
           `This account is not authorized for the ${role} panel. Please use the correct login page.`
         );
         return;
       }
 
-      login(result.data);
+      login(user);
       router.push(`/${role}/dashboard`);
-    } catch {
-      setError("An unexpected error occurred. Please try again.");
+    } catch (error) {
+      setError(
+        getApiErrorMessage(error, "An unexpected error occurred. Please try again.")
+      );
     } finally {
       setIsLoading(false);
     }

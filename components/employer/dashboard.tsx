@@ -7,6 +7,7 @@ import { ExamCard } from "./exam-card";
 import { useExamStore } from "@/lib/store";
 import { Plus, FileQuestion } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
+import { apiGet, getApiErrorMessage } from "@/lib/api-client";
 import { Empty } from "@/components/ui/empty";
 import type { Exam } from "@/lib/types";
 
@@ -18,16 +19,10 @@ export function EmployerDashboard() {
   useEffect(() => {
     async function fetchExams() {
       try {
-        const response = await fetch("/api/exams");
-        const result = await response.json();
-
-        if (result.success) {
-          setExams(result.data);
-        } else {
-          setError(result.error || "Failed to fetch exams");
-        }
-      } catch {
-        setError("An unexpected error occurred");
+        const examList = await apiGet<Exam[]>("/api/exams");
+        setExams(examList);
+      } catch (error) {
+        setError(getApiErrorMessage(error, "An unexpected error occurred"));
       } finally {
         setIsLoading(false);
       }

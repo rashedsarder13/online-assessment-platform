@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mockExams } from "@/lib/mock-data";
+import { getExamById } from "@/lib/mock-db";
 import type { ApiResponse, Exam } from "@/lib/types";
 
 export async function GET(
@@ -8,7 +8,7 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const exam = mockExams.find((e) => e.id === id);
+    const exam = getExamById(id);
 
     if (!exam) {
       return NextResponse.json<ApiResponse<null>>(

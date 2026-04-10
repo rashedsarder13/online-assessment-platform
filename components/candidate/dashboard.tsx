@@ -6,9 +6,8 @@ import { useAuthStore } from "@/lib/store";
 import { Spinner } from "@/components/ui/spinner";
 import { Empty } from "@/components/ui/empty";
 import { FileQuestion } from "lucide-react";
-import type { CandidateExam, Exam } from "@/lib/types";
-
-type CandidateExamWithDetails = CandidateExam & { examDetails: Exam };
+import { apiGet, getApiErrorMessage } from "@/lib/api-client";
+import type { CandidateExamWithDetails } from "@/lib/types";
 
 export function CandidateDashboard() {
   const { user } = useAuthStore();
@@ -21,18 +20,12 @@ export function CandidateDashboard() {
       if (!user) return;
 
       try {
-        const response = await fetch(
+        const candidateExams = await apiGet<CandidateExamWithDetails[]>(
           `/api/candidate/exams?candidateId=${user.id}`
         );
-        const result = await response.json();
-
-        if (result.success) {
-          setExams(result.data);
-        } else {
-          setError(result.error || "Failed to fetch exams");
-        }
-      } catch {
-        setError("An unexpected error occurred");
+        setExams(candidateExams);
+      } catch (error) {
+        setError(getApiErrorMessage(error, "An unexpected error occurred"));
       } finally {
         setIsLoading(false);
       }

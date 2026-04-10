@@ -1,17 +1,6 @@
 import { NextResponse } from "next/server";
-import { mockCandidateExams, mockUsers, mockExams } from "@/lib/mock-data";
-import type { ApiResponse } from "@/lib/types";
-
-interface CandidateWithStatus {
-  id: string;
-  name: string;
-  email: string;
-  status: "pending" | "in-progress" | "completed";
-  tabSwitchCount: number;
-  fullscreenExitCount: number;
-  startedAt?: string;
-  completedAt?: string;
-}
+import { getCandidatesForExam, getExamById } from "@/lib/mock-db";
+import type { ApiResponse, CandidateExamCandidateSummary } from "@/lib/types";
 
 export async function GET(
   request: Request,
@@ -20,8 +9,7 @@ export async function GET(
   try {
     const { id } = await params;
 
-    // Check if exam exists
-    const exam = mockExams.find((e) => e.id === id);
+    const exam = getExamById(id);
     if (!exam) {
       return NextResponse.json<ApiResponse<null>>(
         { success: false, error: "Exam not found" },
@@ -29,29 +17,9 @@ export async function GET(
       );
     }
 
-    // Get all candidate exams for this exam
-    const candidateExamsForExam = mockCandidateExams.filter(
-      (ce) => ce.examId === id
-    );
+    const candidates = getCandidatesForExam(id);
 
-    // Map to candidate details
-    const candidates: CandidateWithStatus[] = candidateExamsForExam.map(
-      (ce) => {
-        const user = mockUsers.find((u) => u.id === ce.candidateId);
-        return {
-          id: ce.candidateId,
-          name: user?.name || "Unknown",
-          email: user?.email || "Unknown",
-          status: ce.status,
-          tabSwitchCount: ce.tabSwitchCount,
-          fullscreenExitCount: ce.fullscreenExitCount,
-          startedAt: ce.startedAt,
-          completedAt: ce.completedAt,
-        };
-      }
-    );
-
-    return NextResponse.json<ApiResponse<CandidateWithStatus[]>>({
+    return NextResponse.json<ApiResponse<CandidateExamCandidateSummary[]>>({
       success: true,
       data: candidates,
     });

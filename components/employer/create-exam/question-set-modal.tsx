@@ -5,7 +5,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -22,6 +24,10 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import {
+  RadioGroup,
+  RadioGroupItem,
+} from "@/components/ui/radio-group";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -35,6 +41,66 @@ import type { QuestionSet, Question, QuestionType } from "@/lib/types";
 
 const questionSetSchema = z.object({
   name: z.string().min(1, "Name is required"),
+});
+
+const questionSchema = z
+  .object({
+    id: z.string(),
+    title: z.string().trim().min(1, "Every question needs a title"),
+    type: z.enum(["checkbox", "radio", "text"]),
+    options: z.array(z.string().trim().min(1, "Options cannot be empty")).optional(),
+    correctAnswer: z.union([z.string(), z.array(z.string())]).optional(),
+  })
+  .superRefine((question, context) => {
+    if (question.type === "text") {
+      if (
+        typeof question.correctAnswer !== "string" ||
+        question.correctAnswer.trim().length === 0
+      ) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Text questions need an expected answer",
+        });
+      }
+      return;
+    }
+
+    if (!question.options || question.options.length < 2) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Choice questions need at least two options",
+      });
+      return;
+    }
+
+    if (question.type === "radio") {
+      if (
+        typeof question.correctAnswer !== "string" ||
+        !question.options.includes(question.correctAnswer)
+      ) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Single-choice questions need one valid correct option",
+        });
+      }
+      return;
+    }
+
+    if (
+      !Array.isArray(question.correctAnswer) ||
+      question.correctAnswer.length === 0 ||
+      question.correctAnswer.some((answer) => !question.options?.includes(answer))
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Multiple-choice questions need at least one valid correct option",
+      });
+    }
+  });
+
+const questionSetPayloadSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  questions: z.array(questionSchema).min(1, "Add at least one question to the set"),
 });
 
 type QuestionSetFormValues = z.infer<typeof questionSetSchema>;
@@ -52,6 +118,7 @@ export function QuestionSetModal({
 }: QuestionSetModalProps) {
   const { addQuestionSet, updateQuestionSet } = useExamFormStore();
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   const form = useForm<QuestionSetFormValues>({
     resolver: zodResolver(questionSetSchema),
@@ -68,6 +135,7 @@ export function QuestionSetModal({
       form.reset({ name: "" });
       setQuestions([]);
     }
+    setValidationError(null);
   }, [editingSet, form, open]);
 
   const addQuestion = () => {
@@ -76,6 +144,7 @@ export function QuestionSetModal({
       title: "",
       type: "radio",
       options: ["Option 1", "Option 2"],
+      correctAnswer: "Option 1",
     };
     setQuestions([...questions, newQuestion]);
   };
@@ -94,8 +163,24 @@ export function QuestionSetModal({
     setQuestions(
       questions.map((q) => {
         if (q.id === questionId && q.options) {
+          const currentOption = q.options[optionIndex];
           const newOptions = [...q.options];
           newOptions[optionIndex] = value;
+
+          if (q.type === "checkbox" && Array.isArray(q.correctAnswer)) {
+            return {
+              ...q,
+              options: newOptions,
+              correctAnswer: q.correctAnswer.map((answer) =>
+                answer === currentOption ? value : answer
+              ),
+            };
+          }
+
+          if (q.correctAnswer === currentOption) {
+            return { ...q, options: newOptions, correctAnswer: value };
+          }
+
           return { ...q, options: newOptions };
         }
         return q;
@@ -118,19 +203,83 @@ export function QuestionSetModal({
     setQuestions(
       questions.map((q) => {
         if (q.id === questionId && q.options && q.options.length > 2) {
+          const removedOption = q.options[optionIndex];
           const newOptions = q.options.filter((_, i) => i !== optionIndex);
-          return { ...q, options: newOptions };
+
+          if (q.type === "checkbox" && Array.isArray(q.correctAnswer)) {
+            return {
+              ...q,
+              options: newOptions,
+              correctAnswer: q.correctAnswer.filter(
+                (answer) => answer !== removedOption
+              ),
+            };
+          }
+
+          return {
+            ...q,
+            options: newOptions,
+            correctAnswer:
+              q.correctAnswer === removedOption ? newOptions[0] : q.correctAnswer,
+          };
         }
         return q;
       })
     );
   };
 
+  const toggleCheckboxCorrectAnswer = (
+    questionId: string,
+    option: string,
+    checked: boolean
+  ) => {
+    setQuestions(
+      questions.map((q) => {
+        if (q.id !== questionId) {
+          return q;
+        }
+
+        const currentAnswers = Array.isArray(q.correctAnswer)
+          ? q.correctAnswer
+          : [];
+
+        return {
+          ...q,
+          correctAnswer: checked
+            ? [...currentAnswers, option]
+            : currentAnswers.filter((answer) => answer !== option),
+        };
+      })
+    );
+  };
+
+  const normalizeQuestion = (question: Question): Question => ({
+    ...question,
+    title: question.title.trim(),
+    options: question.options?.map((option) => option.trim()),
+    correctAnswer: Array.isArray(question.correctAnswer)
+      ? question.correctAnswer.map((answer) => answer.trim())
+      : typeof question.correctAnswer === "string"
+      ? question.correctAnswer.trim()
+      : question.correctAnswer,
+  });
+
   function onSubmit(data: QuestionSetFormValues) {
+    const normalizedQuestions = questions.map(normalizeQuestion);
+    const validation = questionSetPayloadSchema.safeParse({
+      name: data.name,
+      questions: normalizedQuestions,
+    });
+
+    if (!validation.success) {
+      setValidationError(validation.error.issues[0]?.message || "Question set is invalid");
+      return;
+    }
+
     const questionSet: QuestionSet = {
       id: editingSet?.id || `qs-${Date.now()}`,
-      name: data.name,
-      questions: questions,
+      name: data.name.trim(),
+      questions: normalizedQuestions,
     };
 
     if (editingSet) {
@@ -139,6 +288,7 @@ export function QuestionSetModal({
       addQuestionSet(questionSet);
     }
 
+    setValidationError(null);
     onOpenChange(false);
   }
 
@@ -215,6 +365,12 @@ export function QuestionSetModal({
                                     value === "text"
                                       ? undefined
                                       : question.options || ["Option 1", "Option 2"],
+                                  correctAnswer:
+                                    value === "checkbox"
+                                      ? []
+                                      : value === "text"
+                                      ? ""
+                                      : question.options?.[0] || "Option 1",
                                 })
                               }
                             >
@@ -270,6 +426,88 @@ export function QuestionSetModal({
                                   <Plus className="h-4 w-4 mr-2" />
                                   Add Option
                                 </Button>
+
+                                <div className="rounded-md border bg-muted/30 p-3 space-y-3">
+                                  <p className="text-sm font-medium">Answer Key</p>
+
+                                  {question.type === "radio" ? (
+                                    <RadioGroup
+                                      value={
+                                        typeof question.correctAnswer === "string"
+                                          ? question.correctAnswer
+                                          : ""
+                                      }
+                                      onValueChange={(value) =>
+                                        updateQuestion(question.id, {
+                                          correctAnswer: value,
+                                        })
+                                      }
+                                    >
+                                      {question.options.map((option, optIndex) => {
+                                        const optionId = `${question.id}-correct-${optIndex}`;
+                                        return (
+                                          <div
+                                            key={optionId}
+                                            className="flex items-center gap-2"
+                                          >
+                                            <RadioGroupItem value={option} id={optionId} />
+                                            <Label htmlFor={optionId}>{option || `Option ${optIndex + 1}`}</Label>
+                                          </div>
+                                        );
+                                      })}
+                                    </RadioGroup>
+                                  ) : (
+                                    <div className="space-y-2">
+                                      {question.options.map((option, optIndex) => {
+                                        const optionId = `${question.id}-checkbox-${optIndex}`;
+                                        const selectedAnswers = Array.isArray(question.correctAnswer)
+                                          ? question.correctAnswer
+                                          : [];
+
+                                        return (
+                                          <div
+                                            key={optionId}
+                                            className="flex items-center gap-2"
+                                          >
+                                            <Checkbox
+                                              id={optionId}
+                                              checked={selectedAnswers.includes(option)}
+                                              onCheckedChange={(checked) =>
+                                                toggleCheckboxCorrectAnswer(
+                                                  question.id,
+                                                  option,
+                                                  checked === true
+                                                )
+                                              }
+                                            />
+                                            <Label htmlFor={optionId}>
+                                              {option || `Option ${optIndex + 1}`}
+                                            </Label>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+
+                            {question.type === "text" && (
+                              <div className="space-y-2">
+                                <Label>Expected Answer</Label>
+                                <Input
+                                  placeholder="Enter the expected answer"
+                                  value={
+                                    typeof question.correctAnswer === "string"
+                                      ? question.correctAnswer
+                                      : ""
+                                  }
+                                  onChange={(event) =>
+                                    updateQuestion(question.id, {
+                                      correctAnswer: event.target.value,
+                                    })
+                                  }
+                                />
                               </div>
                             )}
                           </div>
@@ -289,11 +527,18 @@ export function QuestionSetModal({
               )}
             </div>
 
+            {validationError && (
+              <div className="text-sm text-destructive">{validationError}</div>
+            )}
+
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={() => {
+                  setValidationError(null);
+                  onOpenChange(false);
+                }}
               >
                 Cancel
               </Button>

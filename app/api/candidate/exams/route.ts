@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server";
-import { mockCandidateExams, mockExams } from "@/lib/mock-data";
-import type { ApiResponse, CandidateExam, Exam } from "@/lib/types";
-
-interface CandidateExamWithDetails extends CandidateExam {
-  examDetails: Exam;
-}
+import { getCandidateExamsForCandidate } from "@/lib/mock-db";
+import type { ApiResponse, CandidateExamWithDetails } from "@/lib/types";
 
 export async function GET(request: Request) {
   try {
@@ -18,21 +14,7 @@ export async function GET(request: Request) {
       );
     }
 
-    // Get all exams for this candidate
-    const candidateExams = mockCandidateExams.filter(
-      (ce) => ce.candidateId === candidateId
-    );
-
-    // Add exam details to each candidate exam
-    const examsWithDetails: CandidateExamWithDetails[] = candidateExams.map(
-      (ce) => {
-        const examDetails = mockExams.find((e) => e.id === ce.examId);
-        return {
-          ...ce,
-          examDetails: examDetails!,
-        };
-      }
-    );
+    const examsWithDetails = getCandidateExamsForCandidate(candidateId);
 
     return NextResponse.json<ApiResponse<CandidateExamWithDetails[]>>({
       success: true,

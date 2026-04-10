@@ -32,6 +32,7 @@ import { useExamTimer } from "@/hooks/use-exam-timer";
 import { useBehaviorTracking } from "@/hooks/use-behavior-tracking";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
+import { apiGet, apiPost, getApiErrorMessage } from "@/lib/api-client";
 import type { Question, Exam, CandidateExam } from "@/lib/types";
 
 interface ExamScreenProps {
@@ -65,21 +66,33 @@ export function ExamScreen({ candidateExamId }: ExamScreenProps) {
 
     setIsSubmitting(true);
     try {
-      await fetch(`/api/candidate/exams/${candidateExamId}/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      await apiPost<CandidateExam>(`/api/candidate/exams/${candidateExamId}/submit`, {
           answers,
           tabSwitchCount: behaviorState.tabSwitchCount,
           fullscreenExitCount: behaviorState.fullscreenExitCount,
-        }),
       });
+
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      }
 
       router.push("/candidate/dashboard");
     } catch (error) {
-      console.error("[Akij iBos] Auto-submit failed:", error);
+      console.error(
+        "[Akij iBos] Auto-submit failed:",
+        getApiErrorMessage(error, "Unknown submit error")
+      );
+      setIsSubmitting(false);
     }
-  }, [candidateExamId, answers, isSubmitting, router]);
+  }, [
+    answers,
+    behaviorState.fullscreenExitCount,
+    behaviorState.tabSwitchCount,
+    candidateExamId,
+    examData,
+    isSubmitting,
+    router,
+  ]);
 
   const timer = useExamTimer({
     durationMinutes: examData?.examDetails.duration || 60,
@@ -107,37 +120,21 @@ export function ExamScreen({ candidateExamId }: ExamScreenProps) {
   useEffect(() => {
     async function initExam() {
       try {
-        // Start the exam
-        const startResponse = await fetch(
-          `/api/candidate/exams/${candidateExamId}/start`,
-          { method: "POST" }
+        const startedExam = await apiPost<CandidateExam>(
+          `/api/candidate/exams/${candidateExamId}/start`
         );
-        const startResult = await startResponse.json();
-
-        if (!startResult.success) {
-          router.push("/candidate/dashboard");
-          return;
-        }
-
-        // Fetch exam details
-        const examResponse = await fetch(
-          `/api/exams/${startResult.data.examId}`
+        const examDetails = await apiGet<Exam>(
+          `/api/exams/${startedExam.examId}`
         );
-        const examResult = await examResponse.json();
-
-        if (!examResult.success) {
-          router.push("/candidate/dashboard");
-          return;
-        }
 
         setExamData({
-          candidateExam: startResult.data,
-          examDetails: examResult.data,
+          candidateExam: startedExam,
+          examDetails,
         });
 
         // Load any existing answers
-        if (startResult.data.answers) {
-          setAnswers(startResult.data.answers);
+        if (startedExam.answers) {
+          setAnswers(startedExam.answers);
         }
 
         // Try to enter fullscreen
@@ -147,7 +144,10 @@ export function ExamScreen({ candidateExamId }: ExamScreenProps) {
           // Fullscreen not supported or denied
         }
       } catch (error) {
-        console.error("[Akij iBos] Failed to initialize exam:", error);
+        console.error(
+          "[Akij iBos] Failed to initialize exam:",
+          getApiErrorMessage(error, "Unknown initialization error")
+        );
         router.push("/candidate/dashboard");
       } finally {
         setIsLoading(false);
@@ -184,14 +184,10 @@ export function ExamScreen({ candidateExamId }: ExamScreenProps) {
 
     setIsSubmitting(true);
     try {
-      await fetch(`/api/candidate/exams/${candidateExamId}/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      await apiPost<CandidateExam>(`/api/candidate/exams/${candidateExamId}/submit`, {
           answers,
           tabSwitchCount: behaviorState.tabSwitchCount,
           fullscreenExitCount: behaviorState.fullscreenExitCount,
-        }),
       });
 
       // Exit fullscreen
@@ -201,7 +197,10 @@ export function ExamScreen({ candidateExamId }: ExamScreenProps) {
 
       router.push("/candidate/dashboard");
     } catch (error) {
-      console.error("[Akij iBos] Submit failed:", error);
+      console.error(
+        "[Akij iBos] Submit failed:",
+        getApiErrorMessage(error, "Unknown submit error")
+      );
       setIsSubmitting(false);
     }
   };

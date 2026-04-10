@@ -22,43 +22,31 @@ import {
 import { ArrowLeft, AlertTriangle, Monitor, Users } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { Empty } from "@/components/ui/empty";
-import { mockExams } from "@/lib/mock-data";
-
-interface Candidate {
-  id: string;
-  name: string;
-  email: string;
-  status: "pending" | "in-progress" | "completed";
-  tabSwitchCount: number;
-  fullscreenExitCount: number;
-  startedAt?: string;
-  completedAt?: string;
-}
+import { apiGet, getApiErrorMessage } from "@/lib/api-client";
+import type { CandidateExamCandidateSummary, Exam } from "@/lib/types";
 
 interface CandidatesListProps {
   examId: string;
 }
 
 export function CandidatesList({ examId }: CandidatesListProps) {
-  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [candidates, setCandidates] = useState<CandidateExamCandidateSummary[]>([]);
+  const [exam, setExam] = useState<Exam | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const exam = mockExams.find((e) => e.id === examId);
 
   useEffect(() => {
     async function fetchCandidates() {
       try {
-        const response = await fetch(`/api/exams/${examId}/candidates`);
-        const result = await response.json();
+        const [candidateList, examDetails] = await Promise.all([
+          apiGet<CandidateExamCandidateSummary[]>(`/api/exams/${examId}/candidates`),
+          apiGet<Exam>(`/api/exams/${examId}`),
+        ]);
 
-        if (result.success) {
-          setCandidates(result.data);
-        } else {
-          setError(result.error || "Failed to fetch candidates");
-        }
-      } catch {
-        setError("An unexpected error occurred");
+        setCandidates(candidateList);
+        setExam(examDetails);
+      } catch (error) {
+        setError(getApiErrorMessage(error, "An unexpected error occurred"));
       } finally {
         setIsLoading(false);
       }
@@ -67,7 +55,7 @@ export function CandidatesList({ examId }: CandidatesListProps) {
     fetchCandidates();
   }, [examId]);
 
-  const getStatusBadge = (status: Candidate["status"]) => {
+  const getStatusBadge = (status: CandidateExamCandidateSummary["status"]) => {
     switch (status) {
       case "completed":
         return <Badge variant="default">Completed</Badge>;
@@ -178,6 +166,7 @@ export function CandidatesList({ examId }: CandidatesListProps) {
                       Fullscreen Exits
                     </div>
                   </TableHead>
+                  <TableHead>Score</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -209,6 +198,15 @@ export function CandidatesList({ examId }: CandidatesListProps) {
                       >
                         {candidate.fullscreenExitCount}
                       </span>
+                    </TableCell>
+                    <TableCell>
+                      {candidate.status === "completed" && candidate.maxScore ? (
+                        <span className="font-medium">
+                          {candidate.score}/{candidate.maxScore} ({candidate.percentage}%)
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">Pending</span>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

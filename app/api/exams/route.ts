@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
-import { mockExams } from "@/lib/mock-data";
+import { createExam, getExams } from "@/lib/mock-db";
 import type { ApiResponse, Exam, CreateExamFormData } from "@/lib/types";
-
-// In-memory store for new exams (resets on server restart)
-let exams = [...mockExams];
 
 export async function GET() {
   try {
     return NextResponse.json<ApiResponse<Exam[]>>({
       success: true,
-      data: exams,
+      data: getExams(),
     });
   } catch {
     return NextResponse.json<ApiResponse<null>>(
@@ -32,27 +29,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Create new exam
-    const newExam: Exam = {
-      id: `exam-${Date.now()}`,
-      title: body.title,
-      totalCandidates: body.totalCandidates,
-      totalSlots: body.totalSlots,
-      questionSets: body.questionSets,
-      questionType: body.questionType,
-      startTime: body.startTime,
-      endTime: body.endTime,
-      duration: body.duration,
-      negativeMarking: body.negativeMarking,
-      createdBy: body.createdBy,
-      slots: Array.from({ length: body.totalSlots }, (_, i) => ({
-        id: `slot-${Date.now()}-${i}`,
-        startTime: body.startTime,
-        endTime: body.endTime,
-      })),
-    };
-
-    exams.push(newExam);
+    const newExam = createExam(body);
 
     return NextResponse.json<ApiResponse<Exam>>(
       { success: true, data: newExam },

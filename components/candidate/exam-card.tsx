@@ -81,6 +81,12 @@ export function CandidateExamCard({ candidateExam }: CandidateExamCardProps) {
           </div>
         )}
 
+        {status === "completed" && candidateExam.maxScore ? (
+          <div className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+            Score: {candidateExam.score}/{candidateExam.maxScore} ({candidateExam.percentage}%)
+          </div>
+        ) : null}
+
         {status === "completed" ? (
           <Button variant="outline" className="w-full" disabled>
             Exam Completed

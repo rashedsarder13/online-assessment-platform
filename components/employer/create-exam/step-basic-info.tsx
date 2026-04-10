@@ -33,6 +33,17 @@ const basicInfoSchema = z.object({
   endTime: z.string().min(1, "End time is required"),
   duration: z.coerce.number().min(1, "Duration must be at least 1 minute"),
   negativeMarking: z.boolean(),
+}).superRefine((values, context) => {
+  const start = new Date(values.startTime).getTime();
+  const end = new Date(values.endTime).getTime();
+
+  if (Number.isFinite(start) && Number.isFinite(end) && end <= start) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["endTime"],
+      message: "End time must be after the start time",
+    });
+  }
 });
 
 type BasicInfoFormValues = z.infer<typeof basicInfoSchema>;

@@ -10,6 +10,7 @@ import { useExamFormStore, useExamStore, useAuthStore } from "@/lib/store";
 import { QuestionSetModal } from "./question-set-modal";
 import { Empty } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
+import { apiPost, getApiErrorMessage } from "@/lib/api-client";
 import type { QuestionSet } from "@/lib/types";
 
 export function StepQuestionSets() {
@@ -47,26 +48,19 @@ export function StepQuestionSets() {
     setError(null);
 
     try {
-      const response = await fetch("/api/exams", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const newExam = await apiPost(
+        "/api/exams",
+        {
           ...formData,
           createdBy: user?.id,
-        }),
-      });
+        }
+      );
 
-      const result = await response.json();
-
-      if (result.success) {
-        addExam(result.data);
-        resetForm();
-        router.push("/employer/dashboard");
-      } else {
-        setError(result.error || "Failed to create exam");
-      }
-    } catch {
-      setError("An unexpected error occurred");
+      addExam(newExam);
+      resetForm();
+      router.push("/employer/dashboard");
+    } catch (error) {
+      setError(getApiErrorMessage(error, "An unexpected error occurred"));
     } finally {
       setIsSubmitting(false);
     }
