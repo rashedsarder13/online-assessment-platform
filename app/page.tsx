@@ -7,7 +7,7 @@ export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Header bar */}
-      <header className="bg-white text-foreground border-b px-4 md:px-8">
+      <header className="relative bg-white text-foreground border-b px-4 md:px-8">
         <div className="flex h-14 items-center px-6">
           <Image
             src="/logo-and-icons/header-logo.png"
@@ -17,7 +17,7 @@ export default function HomePage() {
             className="h-8 w-auto"
             priority
           />
-          <span className="ml-auto text-lg font-medium tracking-wide text-foreground">
+          <span className="absolute left-1/2 -translate-x-1/2 text-lg font-medium tracking-wide text-foreground">
             Akij Resource
           </span>
         </div>
