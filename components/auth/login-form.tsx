@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -98,14 +99,16 @@ export function LoginForm({ role }: LoginFormProps) {
       {/* Login header bar */}
       <header className="bg-white text-foreground border-b px-4 md:px-8">
         <div className="container flex h-14 items-center justify-between">
-          <Image
-            src="/logo-and-icons/header-logo.png"
-            alt="AKIJ RESOURCE"
-            width={130}
-            height={36}
-            className="h-8 w-auto"
-            priority
-          />
+          <Link href="/" className="flex items-center shrink-0">
+            <Image
+              src="/logo-and-icons/header-logo.png"
+              alt="AKIJ RESOURCE"
+              width={130}
+              height={36}
+              className="h-8 w-auto"
+              priority
+            />
+          </Link>
           <span className="text-sm font-medium text-foreground">Akij Resource</span>
           <div className="w-24" />
         </div>
