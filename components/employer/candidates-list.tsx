@@ -93,7 +93,7 @@ export function CandidatesList({ examId }: CandidatesListProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="w-full max-w-7xl mx-auto space-y-6">
       <div className="flex items-center gap-4">
         <Link href="/employer/dashboard">
           <Button variant="ghost" size="sm">

@@ -1,9 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -11,22 +8,8 @@ import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -34,76 +17,62 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Card, CardContent } from "@/components/ui/card";
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2, Undo2, Redo2, List } from "lucide-react";
 import { useExamFormStore } from "@/lib/store";
 import type { QuestionSet, Question, QuestionType } from "@/lib/types";
 
-const questionSetSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-});
+/* ------------------------------------------------------------------ */
+/*  Decorative rich-text toolbar + textarea (matches figma appearance) */
+/* ------------------------------------------------------------------ */
+function RichTextArea({
+  value,
+  onChange,
+  placeholder,
+  rows = 3,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  rows?: number;
+}) {
+  return (
+    <div className="border rounded-lg overflow-hidden">
+      <div className="flex items-center gap-1 px-3 py-2 border-b bg-muted/30">
+        <button type="button" className="p-1 text-muted-foreground hover:text-foreground">
+          <Undo2 className="h-4 w-4" />
+        </button>
+        <button type="button" className="p-1 text-muted-foreground hover:text-foreground">
+          <Redo2 className="h-4 w-4" />
+        </button>
+        <span className="text-xs text-muted-foreground ml-2">Normal text</span>
+        <span className="text-xs text-muted-foreground">▾</span>
+        <div className="w-px h-4 bg-border mx-1" />
+        <button type="button" className="p-1 text-muted-foreground hover:text-foreground">
+          <List className="h-4 w-4" />
+        </button>
+        <span className="text-xs text-muted-foreground">▾</span>
+        <div className="w-px h-4 bg-border mx-1" />
+        <button type="button" className="p-1 text-muted-foreground hover:text-foreground font-bold text-sm">
+          B
+        </button>
+        <button type="button" className="p-1 text-muted-foreground hover:text-foreground italic text-sm">
+          I
+        </button>
+      </div>
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        rows={rows}
+        className="w-full px-3 py-2 text-sm focus:outline-none resize-none bg-background"
+      />
+    </div>
+  );
+}
 
-const questionSchema = z
-  .object({
-    id: z.string(),
-    title: z.string().trim().min(1, "Every question needs a title"),
-    type: z.enum(["checkbox", "radio", "text"]),
-    options: z.array(z.string().trim().min(1, "Options cannot be empty")).optional(),
-    correctAnswer: z.union([z.string(), z.array(z.string())]).optional(),
-  })
-  .superRefine((question, context) => {
-    if (question.type === "text") {
-      if (
-        typeof question.correctAnswer !== "string" ||
-        question.correctAnswer.trim().length === 0
-      ) {
-        context.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Text questions need an expected answer",
-        });
-      }
-      return;
-    }
-
-    if (!question.options || question.options.length < 2) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Choice questions need at least two options",
-      });
-      return;
-    }
-
-    if (question.type === "radio") {
-      if (
-        typeof question.correctAnswer !== "string" ||
-        !question.options.includes(question.correctAnswer)
-      ) {
-        context.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Single-choice questions need one valid correct option",
-        });
-      }
-      return;
-    }
-
-    if (
-      !Array.isArray(question.correctAnswer) ||
-      question.correctAnswer.length === 0 ||
-      question.correctAnswer.some((answer) => !question.options?.includes(answer))
-    ) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Multiple-choice questions need at least one valid correct option",
-      });
-    }
-  });
-
-const questionSetPayloadSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-  questions: z.array(questionSchema).min(1, "Add at least one question to the set"),
-});
-
-type QuestionSetFormValues = z.infer<typeof questionSetSchema>;
+/* ------------------------------------------------------------------ */
+/*  QuestionSetModal – single-question-at-a-time matching figma       */
+/* ------------------------------------------------------------------ */
 
 interface QuestionSetModalProps {
   open: boolean;
@@ -116,438 +85,369 @@ export function QuestionSetModal({
   onOpenChange,
   editingSet,
 }: QuestionSetModalProps) {
-  const { addQuestionSet, updateQuestionSet } = useExamFormStore();
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const { addQuestionSet, updateQuestionSet, formData } = useExamFormStore();
+
+  // Block-scoped state for the single question being edited/created
+  const [title, setTitle] = useState("");
+  const [type, setType] = useState<QuestionType>("radio");
+  const [score, setScore] = useState("1");
+  const [options, setOptions] = useState<string[]>(["", "", ""]);
+  const [correctAnswer, setCorrectAnswer] = useState<string | string[]>("");
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const form = useForm<QuestionSetFormValues>({
-    resolver: zodResolver(questionSetSchema),
-    defaultValues: {
-      name: "",
-    },
-  });
+  // Closure: questionNumber derives from current store state
+  const questionNumber = editingSet
+    ? formData.questionSets.findIndex((qs) => qs.id === editingSet.id) + 1
+    : formData.questionSets.flatMap((qs) => qs.questions).length + 1;
+
+  // Function declaration — hoisted, reusable within this component scope
+  function resetForm() {
+    setTitle("");
+    setType("radio");
+    setScore("1");
+    setOptions(["", "", ""]);
+    setCorrectAnswer("");
+    setValidationError(null);
+  }
 
   useEffect(() => {
-    if (editingSet) {
-      form.reset({ name: editingSet.name });
-      setQuestions(editingSet.questions);
+    if (editingSet && editingSet.questions.length > 0) {
+      const q = editingSet.questions[0];
+      setTitle(q.title);
+      setType(q.type);
+      setScore("1");
+      setOptions(q.options || ["", "", ""]);
+      setCorrectAnswer(q.correctAnswer || (q.type === "checkbox" ? [] : ""));
     } else {
-      form.reset({ name: "" });
-      setQuestions([]);
+      resetForm();
     }
     setValidationError(null);
-  }, [editingSet, form, open]);
+  }, [editingSet, open]);
 
-  const addQuestion = () => {
-    const newQuestion: Question = {
-      id: `q-${Date.now()}`,
-      title: "",
-      type: "radio",
-      options: ["Option 1", "Option 2"],
-      correctAnswer: "Option 1",
-    };
-    setQuestions([...questions, newQuestion]);
-  };
+  // Closure: captures setType, setCorrectAnswer, options from enclosing scope
+  const handleTypeChange = useCallback(
+    function changeQuestionType(newType: QuestionType) {
+      setType(newType);
+      if (newType === "text") {
+        setCorrectAnswer("");
+      } else if (newType === "checkbox") {
+        setCorrectAnswer([]);
+      } else {
+        setCorrectAnswer(options[0] || "");
+      }
+    },
+    [options]
+  );
 
-  const updateQuestion = (id: string, updates: Partial<Question>) => {
-    setQuestions(
-      questions.map((q) => (q.id === id ? { ...q, ...updates } : q))
-    );
-  };
+  const handleUpdateOption = useCallback(function updateSingleOption(
+    index: number,
+    value: string
+  ) {
+    setOptions((prev) => {
+      const oldValue = prev[index];
+      const next = [...prev];
+      next[index] = value;
 
-  const removeQuestion = (id: string) => {
-    setQuestions(questions.filter((q) => q.id !== id));
-  };
-
-  const updateOption = (questionId: string, optionIndex: number, value: string) => {
-    setQuestions(
-      questions.map((q) => {
-        if (q.id === questionId && q.options) {
-          const currentOption = q.options[optionIndex];
-          const newOptions = [...q.options];
-          newOptions[optionIndex] = value;
-
-          if (q.type === "checkbox" && Array.isArray(q.correctAnswer)) {
-            return {
-              ...q,
-              options: newOptions,
-              correctAnswer: q.correctAnswer.map((answer) =>
-                answer === currentOption ? value : answer
-              ),
-            };
-          }
-
-          if (q.correctAnswer === currentOption) {
-            return { ...q, options: newOptions, correctAnswer: value };
-          }
-
-          return { ...q, options: newOptions };
+      // Closure: also update correctAnswer if it referenced the old value
+      setCorrectAnswer((ca) => {
+        if (Array.isArray(ca)) {
+          return ca.map((a) => (a === oldValue ? value : a));
         }
-        return q;
-      })
-    );
-  };
+        return ca === oldValue ? value : ca;
+      });
 
-  const addOption = (questionId: string) => {
-    setQuestions(
-      questions.map((q) => {
-        if (q.id === questionId && q.options) {
-          return { ...q, options: [...q.options, `Option ${q.options.length + 1}`] };
-        }
-        return q;
-      })
-    );
-  };
+      return next;
+    });
+  }, []);
 
-  const removeOption = (questionId: string, optionIndex: number) => {
-    setQuestions(
-      questions.map((q) => {
-        if (q.id === questionId && q.options && q.options.length > 2) {
-          const removedOption = q.options[optionIndex];
-          const newOptions = q.options.filter((_, i) => i !== optionIndex);
+  const handleAddOption = useCallback(function appendOption() {
+    setOptions((prev) => [...prev, ""]);
+  }, []);
 
-          if (q.type === "checkbox" && Array.isArray(q.correctAnswer)) {
-            return {
-              ...q,
-              options: newOptions,
-              correctAnswer: q.correctAnswer.filter(
-                (answer) => answer !== removedOption
-              ),
-            };
-          }
+  const handleRemoveOption = useCallback(function deleteOption(index: number) {
+    setOptions((prev) => {
+      if (prev.length <= 2) return prev;
+      const removed = prev[index];
+      const next = prev.filter((_, i) => i !== index);
 
-          return {
-            ...q,
-            options: newOptions,
-            correctAnswer:
-              q.correctAnswer === removedOption ? newOptions[0] : q.correctAnswer,
-          };
-        }
-        return q;
-      })
-    );
-  };
+      setCorrectAnswer((ca) => {
+        if (Array.isArray(ca)) return ca.filter((a) => a !== removed);
+        return ca === removed ? next[0] || "" : ca;
+      });
 
-  const toggleCheckboxCorrectAnswer = (
-    questionId: string,
+      return next;
+    });
+  }, []);
+
+  const handleToggleCheckboxAnswer = useCallback(function toggleAnswer(
     option: string,
     checked: boolean
-  ) => {
-    setQuestions(
-      questions.map((q) => {
-        if (q.id !== questionId) {
-          return q;
-        }
-
-        const currentAnswers = Array.isArray(q.correctAnswer)
-          ? q.correctAnswer
-          : [];
-
-        return {
-          ...q,
-          correctAnswer: checked
-            ? [...currentAnswers, option]
-            : currentAnswers.filter((answer) => answer !== option),
-        };
-      })
-    );
-  };
-
-  const normalizeQuestion = (question: Question): Question => ({
-    ...question,
-    title: question.title.trim(),
-    options: question.options?.map((option) => option.trim()),
-    correctAnswer: Array.isArray(question.correctAnswer)
-      ? question.correctAnswer.map((answer) => answer.trim())
-      : typeof question.correctAnswer === "string"
-      ? question.correctAnswer.trim()
-      : question.correctAnswer,
-  });
-
-  function onSubmit(data: QuestionSetFormValues) {
-    const normalizedQuestions = questions.map(normalizeQuestion);
-    const validation = questionSetPayloadSchema.safeParse({
-      name: data.name,
-      questions: normalizedQuestions,
+  ) {
+    setCorrectAnswer((prev) => {
+      const arr = Array.isArray(prev) ? prev : [];
+      return checked ? [...arr, option] : arr.filter((a) => a !== option);
     });
+  }, []);
 
-    if (!validation.success) {
-      setValidationError(validation.error.issues[0]?.message || "Question set is invalid");
+  // Validation — pure function, no side effects
+  function validate(): string | null {
+    if (!title.trim()) return "Question title is required";
+    if (type !== "text") {
+      const validOptions = options.filter((o) => o.trim());
+      if (validOptions.length < 2) return "At least 2 options are required";
+      if (type === "radio" && (!correctAnswer || typeof correctAnswer !== "string"))
+        return "Select a correct answer";
+      if (
+        type === "checkbox" &&
+        (!Array.isArray(correctAnswer) || correctAnswer.length === 0)
+      )
+        return "Select at least one correct answer";
+    } else {
+      if (typeof correctAnswer !== "string" || !correctAnswer.trim())
+        return "Expected answer is required";
+    }
+    return null;
+  }
+
+  // Build a Question object from current form state
+  function buildQuestion(): Question {
+    return {
+      id: editingSet?.questions[0]?.id || `q-${Date.now()}`,
+      title: title.trim(),
+      type,
+      options:
+        type !== "text"
+          ? options.map((o) => o.trim()).filter(Boolean)
+          : undefined,
+      correctAnswer: Array.isArray(correctAnswer)
+        ? correctAnswer.map((a) => a.trim())
+        : correctAnswer.trim(),
+    };
+  }
+
+  function handleSave() {
+    const error = validate();
+    if (error) {
+      setValidationError(error);
       return;
     }
 
-    const questionSet: QuestionSet = {
+    const question = buildQuestion();
+    const qs: QuestionSet = {
       id: editingSet?.id || `qs-${Date.now()}`,
-      name: data.name.trim(),
-      questions: normalizedQuestions,
+      name: `Question ${questionNumber}`,
+      questions: [question],
     };
 
     if (editingSet) {
-      updateQuestionSet(editingSet.id, questionSet);
+      updateQuestionSet(editingSet.id, qs);
     } else {
-      addQuestionSet(questionSet);
+      addQuestionSet(qs);
     }
 
     setValidationError(null);
     onOpenChange(false);
   }
 
+  function handleSaveAndAddMore() {
+    const error = validate();
+    if (error) {
+      setValidationError(error);
+      return;
+    }
+
+    const question = buildQuestion();
+    addQuestionSet({
+      id: `qs-${Date.now()}`,
+      name: `Question ${questionNumber}`,
+      questions: [question],
+    });
+
+    setValidationError(null);
+    resetForm();
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
-            {editingSet ? "Edit Question Set" : "Add Question Set"}
-          </DialogTitle>
-          <DialogDescription>
-            Create a set of questions for your exam
-          </DialogDescription>
-        </DialogHeader>
-
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Set Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g., JavaScript Basics" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-medium">Questions</h4>
-                <Button type="button" variant="outline" size="sm" onClick={addQuestion}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Question
-                </Button>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto p-0">
+        <DialogTitle className="border-b px-6 py-4 font-bold"></DialogTitle>
+        <div className="p-6 space-y-5">
+          {/* Header row: Question N  |  Score  |  Type dropdown  |  Delete */}
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-full border-2 border-primary flex items-center justify-center text-sm font-medium text-primary">
+                {questionNumber}
+              </span>
+              <span className="font-semibold">Question {questionNumber}</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Score:</span>
+                <Input
+                  value={score}
+                  onChange={(e) => setScore(e.target.value)}
+                  className="w-14 h-8 text-center text-sm"
+                  type="number"
+                  min="1"
+                />
               </div>
-
-              {questions.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground text-sm">
-                  No questions added yet. Click {"\"Add Question\""} to start.
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {questions.map((question, index) => (
-                    <Card key={question.id}>
-                      <CardContent className="pt-4 space-y-4">
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex-1 space-y-4">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-medium text-muted-foreground">
-                                Q{index + 1}
-                              </span>
-                              <Input
-                                placeholder="Question title"
-                                value={question.title}
-                                onChange={(e) =>
-                                  updateQuestion(question.id, {
-                                    title: e.target.value,
-                                  })
-                                }
-                                className="flex-1"
-                              />
-                            </div>
-
-                            <Select
-                              value={question.type}
-                              onValueChange={(value: QuestionType) =>
-                                updateQuestion(question.id, {
-                                  type: value,
-                                  options:
-                                    value === "text"
-                                      ? undefined
-                                      : question.options || ["Option 1", "Option 2"],
-                                  correctAnswer:
-                                    value === "checkbox"
-                                      ? []
-                                      : value === "text"
-                                      ? ""
-                                      : question.options?.[0] || "Option 1",
-                                })
-                              }
-                            >
-                              <SelectTrigger className="w-48">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="radio">Radio (Single)</SelectItem>
-                                <SelectItem value="checkbox">Checkbox (Multiple)</SelectItem>
-                                <SelectItem value="text">Text Answer</SelectItem>
-                              </SelectContent>
-                            </Select>
-
-                            {question.type !== "text" && question.options && (
-                              <div className="space-y-2">
-                                {question.options.map((option, optIndex) => (
-                                  <div
-                                    key={optIndex}
-                                    className="flex items-center gap-2"
-                                  >
-                                    <Input
-                                      value={option}
-                                      onChange={(e) =>
-                                        updateOption(
-                                          question.id,
-                                          optIndex,
-                                          e.target.value
-                                        )
-                                      }
-                                      placeholder={`Option ${optIndex + 1}`}
-                                      className="flex-1"
-                                    />
-                                    {question.options!.length > 2 && (
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() =>
-                                          removeOption(question.id, optIndex)
-                                        }
-                                      >
-                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                      </Button>
-                                    )}
-                                  </div>
-                                ))}
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => addOption(question.id)}
-                                >
-                                  <Plus className="h-4 w-4 mr-2" />
-                                  Add Option
-                                </Button>
-
-                                <div className="rounded-md border bg-muted/30 p-3 space-y-3">
-                                  <p className="text-sm font-medium">Answer Key</p>
-
-                                  {question.type === "radio" ? (
-                                    <RadioGroup
-                                      value={
-                                        typeof question.correctAnswer === "string"
-                                          ? question.correctAnswer
-                                          : ""
-                                      }
-                                      onValueChange={(value) =>
-                                        updateQuestion(question.id, {
-                                          correctAnswer: value,
-                                        })
-                                      }
-                                    >
-                                      {question.options.map((option, optIndex) => {
-                                        const optionId = `${question.id}-correct-${optIndex}`;
-                                        return (
-                                          <div
-                                            key={optionId}
-                                            className="flex items-center gap-2"
-                                          >
-                                            <RadioGroupItem value={option} id={optionId} />
-                                            <Label htmlFor={optionId}>{option || `Option ${optIndex + 1}`}</Label>
-                                          </div>
-                                        );
-                                      })}
-                                    </RadioGroup>
-                                  ) : (
-                                    <div className="space-y-2">
-                                      {question.options.map((option, optIndex) => {
-                                        const optionId = `${question.id}-checkbox-${optIndex}`;
-                                        const selectedAnswers = Array.isArray(question.correctAnswer)
-                                          ? question.correctAnswer
-                                          : [];
-
-                                        return (
-                                          <div
-                                            key={optionId}
-                                            className="flex items-center gap-2"
-                                          >
-                                            <Checkbox
-                                              id={optionId}
-                                              checked={selectedAnswers.includes(option)}
-                                              onCheckedChange={(checked) =>
-                                                toggleCheckboxCorrectAnswer(
-                                                  question.id,
-                                                  option,
-                                                  checked === true
-                                                )
-                                              }
-                                            />
-                                            <Label htmlFor={optionId}>
-                                              {option || `Option ${optIndex + 1}`}
-                                            </Label>
-                                          </div>
-                                        );
-                                      })}
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            )}
-
-                            {question.type === "text" && (
-                              <div className="space-y-2">
-                                <Label>Expected Answer</Label>
-                                <Input
-                                  placeholder="Enter the expected answer"
-                                  value={
-                                    typeof question.correctAnswer === "string"
-                                      ? question.correctAnswer
-                                      : ""
-                                  }
-                                  onChange={(event) =>
-                                    updateQuestion(question.id, {
-                                      correctAnswer: event.target.value,
-                                    })
-                                  }
-                                />
-                              </div>
-                            )}
-                          </div>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => removeQuestion(question.id)}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {validationError && (
-              <div className="text-sm text-destructive">{validationError}</div>
-            )}
-
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setValidationError(null);
-                  onOpenChange(false);
-                }}
+              <Select
+                value={type}
+                onValueChange={(v: string) =>
+                  handleTypeChange(v as QuestionType)
+                }
               >
-                Cancel
-              </Button>
-              <Button type="submit">
-                {editingSet ? "Update" : "Add"} Question Set
-              </Button>
+                <SelectTrigger className="w-full h-8">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="radio">Radio</SelectItem>
+                  <SelectItem value="checkbox">Checkbox</SelectItem>
+                  <SelectItem value="text">Text</SelectItem>
+                </SelectContent>
+              </Select>
+              <button
+                type="button"
+                className="text-muted-foreground hover:text-destructive"
+                onClick={() => onOpenChange(false)}
+              >
+                <Trash2 className="h-5 w-5" />
+              </button>
             </div>
-          </form>
-        </Form>
+          </div>
+
+          {/* Question rich-text area */}
+          <RichTextArea
+            value={title}
+            onChange={setTitle}
+            placeholder="Type your question here..."
+            rows={3}
+          />
+
+          {/* Options for radio / checkbox types */}
+          {type !== "text" && (
+            <div className="space-y-4">
+              {options.map(function renderOption(option, index) {
+                const letter = String.fromCharCode(65 + index);
+                const isCorrect =
+                  type === "checkbox"
+                    ? Array.isArray(correctAnswer) &&
+                      correctAnswer.includes(option)
+                    : correctAnswer === option;
+
+                return (
+                  <div key={index} className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-full border flex items-center justify-center text-sm">
+                          {letter}
+                        </span>
+                        {type === "checkbox" ? (
+                          <div className="flex items-center gap-2">
+                            <Checkbox
+                              checked={isCorrect}
+                              onCheckedChange={(checked) =>
+                                handleToggleCheckboxAnswer(
+                                  option,
+                                  checked === true
+                                )
+                              }
+                            />
+                            <Label className="text-sm">
+                              Set as correct answer
+                            </Label>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="radio"
+                              name="correct-answer"
+                              checked={isCorrect}
+                              onChange={() => setCorrectAnswer(option)}
+                              className="h-4 w-4 accent-primary"
+                            />
+                            <Label className="text-sm">
+                              Set as correct answer
+                            </Label>
+                          </div>
+                        )}
+                      </div>
+                      {options.length > 2 && (
+                        <button
+                          type="button"
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={() => handleRemoveOption(index)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                    <RichTextArea
+                      value={option}
+                      onChange={(v) => handleUpdateOption(index, v)}
+                      placeholder={`Option ${letter}`}
+                      rows={2}
+                    />
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={handleAddOption}
+                className="flex items-center gap-1 text-sm text-primary hover:text-primary/80 font-medium"
+              >
+                <span className="text-lg leading-none">+</span> Another options
+              </button>
+            </div>
+          )}
+
+          {/* Text answer area */}
+          {type === "text" && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="w-7 h-7 rounded-full border flex items-center justify-center text-sm">
+                  A
+                </span>
+                <button
+                  type="button"
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+              <RichTextArea
+                value={
+                  typeof correctAnswer === "string" ? correctAnswer : ""
+                }
+                onChange={(v) => setCorrectAnswer(v)}
+                placeholder="Type the expected answer..."
+                rows={4}
+              />
+            </div>
+          )}
+
+          {validationError && (
+            <div className="text-sm text-destructive">{validationError}</div>
+          )}
+
+          {/* Footer: Save + Save & Add More */}
+          <div className="flex justify-center gap-4 pt-2">
+            <Button
+              variant="outline"
+              className="min-w-32"
+              onClick={handleSave}
+            >
+              Save
+            </Button>
+            <Button
+              className="min-w-40 bg-primary hover:bg-primary/90 text-white"
+              onClick={handleSaveAndAddMore}
+            >
+              Save & Add More
+            </Button>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );

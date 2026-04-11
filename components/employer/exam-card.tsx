@@ -1,16 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import Image from "next/image";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Users, FileQuestion, Calendar, Clock } from "lucide-react";
 import type { Exam } from "@/lib/types";
 
 interface ExamCardProps {
@@ -18,58 +11,76 @@ interface ExamCardProps {
 }
 
 export function ExamCard({ exam }: ExamCardProps) {
-  const totalQuestions = exam.questionSets.reduce(
-    (acc, qs) => acc + qs.questions.length,
-    0
-  );
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  };
+  // Function declaration — hoisted within this component scope
+  function formatMetric(value: number | undefined) {
+    if (value === undefined || value === 0) return "Not Set";
+    return value.toLocaleString();
+  }
 
   return (
-    <Card className="hover:shadow-md transition-shadow">
-      <CardHeader>
-        <div className="flex items-start justify-between">
-          <div>
-            <CardTitle className="text-lg">{exam.title}</CardTitle>
-            <CardDescription className="mt-1">
-              {formatDate(exam.startTime)} - {formatDate(exam.endTime)}
-            </CardDescription>
+    <Card className="bg-card hover:shadow-md transition-shadow">
+      <CardContent className="p-5 space-y-4">
+        {/* Title */}
+        <h3 className="font-semibold text-base leading-snug line-clamp-2">
+          {exam.title}
+        </h3>
+
+        {/* Metrics row */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-1.5">
+            <Image
+              src="/logo-and-icons/candidates-icon.png"
+              alt="Candidates"
+              width={18}
+              height={18}
+              className="shrink-0"
+            />
+            <span>
+              Candidates:{" "}
+              <span className="font-medium text-foreground">
+                {formatMetric(exam.totalCandidates)}
+              </span>
+            </span>
           </div>
-          <Badge variant={exam.negativeMarking ? "destructive" : "secondary"}>
-            {exam.negativeMarking ? "Negative Marking" : "No Negative Marking"}
-          </Badge>
+          <div className="flex items-center gap-1.5">
+            <Image
+              src="/logo-and-icons/question-set-icon.png"
+              alt="Question Set"
+              width={18}
+              height={18}
+              className="shrink-0"
+            />
+            <span>
+              Question Set:{" "}
+              <span className="font-medium text-foreground">
+                {formatMetric(exam.questionSets.length)}
+              </span>
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Image
+              src="/logo-and-icons/exam-slot-icon.png"
+              alt="Exam Slots"
+              width={18}
+              height={18}
+              className="shrink-0"
+            />
+            <span>
+              Exam Slots:{" "}
+              <span className="font-medium text-foreground">
+                {formatMetric(exam.totalSlots)}
+              </span>
+            </span>
+          </div>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Users className="h-4 w-4" />
-            <span>{exam.totalCandidates} Candidates</span>
-          </div>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <FileQuestion className="h-4 w-4" />
-            <span>{exam.questionSets.length} Question Sets</span>
-          </div>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Calendar className="h-4 w-4" />
-            <span>{exam.totalSlots} Slots</span>
-          </div>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Clock className="h-4 w-4" />
-            <span>{exam.duration} minutes</span>
-          </div>
-        </div>
-        <div className="text-xs text-muted-foreground">
-          Total Questions: {totalQuestions}
-        </div>
+
+        {/* View Candidates button */}
         <Link href={`/employer/exams/${exam.id}/candidates`}>
-          <Button variant="outline" className="w-full">
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-primary border-primary hover:bg-primary/5"
+          >
             View Candidates
           </Button>
         </Link>

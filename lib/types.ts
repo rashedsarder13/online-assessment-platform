@@ -110,6 +110,7 @@ export interface CreateExamFormData {
   title: string;
   totalCandidates: number;
   totalSlots: number;
+  totalQuestionSets: number;
   questionType: QuestionType;
   startTime: string;
   endTime: string;

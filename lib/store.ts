@@ -27,6 +27,7 @@ interface ExamFormState {
     title: string;
     totalCandidates: number;
     totalSlots: number;
+    totalQuestionSets: number;
     questionType: "checkbox" | "radio" | "text";
     startTime: string;
     endTime: string;
@@ -102,6 +103,7 @@ const initialFormData: ExamFormState["formData"] = {
   title: "",
   totalCandidates: 0,
   totalSlots: 1,
+  totalQuestionSets: 1,
   questionType: "radio",
   startTime: "",
   endTime: "",

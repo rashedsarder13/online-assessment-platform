@@ -1,100 +1,76 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Clock, FileQuestion, AlertTriangle, CheckCircle } from "lucide-react";
+import { Clock, FileText, XCircle } from "lucide-react";
 import type { CandidateExam, Exam } from "@/lib/types";
 
 interface CandidateExamCardProps {
   candidateExam: CandidateExam & { examDetails: Exam };
 }
 
-export function CandidateExamCard({ candidateExam }: CandidateExamCardProps) {
-  const { examDetails, status } = candidateExam;
-
-  const totalQuestions = examDetails.questionSets.reduce(
-    (acc, qs) => acc + qs.questions.length,
+// Function declaration — hoisted within module scope
+function getTotalQuestions(examDetails: Exam): number {
+  return examDetails.questionSets.reduce(
+    function sumQuestions(acc, qs) {
+      return acc + qs.questions.length;
+    },
     0
   );
+}
 
-  const getStatusBadge = () => {
-    switch (status) {
-      case "completed":
-        return (
-          <Badge variant="default" className="bg-green-600">
-            <CheckCircle className="h-3 w-3 mr-1" />
-            Completed
-          </Badge>
-        );
-      case "in-progress":
-        return (
-          <Badge variant="secondary">
-            In Progress
-          </Badge>
-        );
-      default:
-        return <Badge variant="outline">Not Started</Badge>;
-    }
-  };
+export function CandidateExamCard({ candidateExam }: CandidateExamCardProps) {
+  const { examDetails, status } = candidateExam;
+  const totalQuestions = getTotalQuestions(examDetails);
 
   return (
     <Card className="hover:shadow-md transition-shadow">
-      <CardHeader>
-        <div className="flex items-start justify-between">
-          <div>
-            <CardTitle className="text-lg">{examDetails.title}</CardTitle>
-            <CardDescription className="mt-1">
-              {new Date(examDetails.startTime).toLocaleDateString("en-US", {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </CardDescription>
-          </div>
-          {getStatusBadge()}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <div className="flex items-center gap-2 text-muted-foreground">
+      <CardContent className="p-6 space-y-4">
+        {/* Title */}
+        <h3 className="text-lg font-bold leading-tight">
+          {examDetails.title}
+        </h3>
+
+        {/* Metrics row matching figma */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-1.5">
             <Clock className="h-4 w-4" />
-            <span>{examDetails.duration} minutes</span>
+            <span>
+              Duration: <strong className="text-foreground">{examDetails.duration} min</strong>
+            </span>
           </div>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <FileQuestion className="h-4 w-4" />
-            <span>{totalQuestions} Questions</span>
+          <div className="flex items-center gap-1.5">
+            <FileText className="h-4 w-4" />
+            <span>
+              Question: <strong className="text-foreground">{totalQuestions}</strong>
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <XCircle className="h-4 w-4" />
+            <span>
+              Negative Marking:{" "}
+              <strong className="text-foreground">
+                {examDetails.negativeMarking
+                  ? `-${examDetails.negativeMarking}/wrong`
+                  : "None"}
+              </strong>
+            </span>
           </div>
         </div>
 
-        {examDetails.negativeMarking && (
-          <div className="flex items-center gap-2 text-sm text-destructive">
-            <AlertTriangle className="h-4 w-4" />
-            <span>Negative Marking Enabled</span>
-          </div>
-        )}
-
-        {status === "completed" && candidateExam.maxScore ? (
-          <div className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
-            Score: {candidateExam.score}/{candidateExam.maxScore} ({candidateExam.percentage}%)
-          </div>
-        ) : null}
-
+        {/* Start / Continue button */}
         {status === "completed" ? (
-          <Button variant="outline" className="w-full" disabled>
+          <Button variant="outline" className="text-muted-foreground" disabled>
             Exam Completed
           </Button>
         ) : (
           <Link href={`/candidate/exams/${candidateExam.id}`}>
-            <Button className="w-full">
-              {status === "in-progress" ? "Continue" : "Start"} Exam
+            <Button
+              variant="outline"
+              className="border-primary text-primary hover:bg-primary/5"
+            >
+              {status === "in-progress" ? "Continue" : "Start"}
             </Button>
           </Link>
         )}
