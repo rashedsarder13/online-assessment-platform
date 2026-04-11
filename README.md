@@ -38,35 +38,6 @@ Simplified online assessment platform built with Next.js for the Akij iBOS front
 - Candidate assignments generated from the mock candidate pool
 - Submission API stores answers, violations, and computed results
 
-## Requirement Coverage (Final Check)
-
-### Employer panel
-
-- Login page with mock auth and dashboard redirect: done
-- Dashboard with exam cards (name, candidates, question sets, slots, view candidates): done
-- Create Online Test multi-step flow:
-- Step 1 fields (title, candidates, slots, question sets, question type, start/end time, duration): done
-- Step 2 question set modal (add, edit, delete; radio/checkbox/text): done
-
-### Candidate panel
-
-- Login page with mock auth: done
-- Dashboard cards (duration, questions, negative marking, start action): done
-- Exam screen (timer, manual submit, auto-submit on timeout, behavior tracking): done
-
-### Technical requirements
-
-- Next.js + React: done
-- State management with Zustand: done
-- Forms with React Hook Form: done
-- Validation with Zod: done
-- UI with Tailwind + ShadCN: done
-- API handling with Axios wrappers: done
-
-### Bonus (extra points)
-
-- Backend/API integration implemented via Next.js API routes and shared in-memory mock database: done
-
 ## Setup
 
 ### Prerequisites
