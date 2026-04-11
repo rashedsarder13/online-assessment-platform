@@ -93,6 +93,8 @@ export function QuestionSetModal({
   const [score, setScore] = useState("1");
   const [options, setOptions] = useState<string[]>(["", "", ""]);
   const [correctAnswer, setCorrectAnswer] = useState<string | string[]>("");
+  // Index-based tracking for checkbox type (avoids duplicate-value collisions)
+  const [correctIndices, setCorrectIndices] = useState<number[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Closure: questionNumber derives from current store state
@@ -107,17 +109,27 @@ export function QuestionSetModal({
     setScore("1");
     setOptions(["", "", ""]);
     setCorrectAnswer("");
+    setCorrectIndices([]);
     setValidationError(null);
   }
 
   useEffect(() => {
     if (editingSet && editingSet.questions.length > 0) {
       const q = editingSet.questions[0];
+      const loadedOptions = q.options || ["", "", ""];
       setTitle(q.title);
       setType(q.type);
       setScore("1");
-      setOptions(q.options || ["", "", ""]);
+      setOptions(loadedOptions);
       setCorrectAnswer(q.correctAnswer || (q.type === "checkbox" ? [] : ""));
+      if (q.type === "checkbox") {
+        const correctArr = Array.isArray(q.correctAnswer) ? q.correctAnswer : [];
+        setCorrectIndices(
+          correctArr.map((ca) => loadedOptions.indexOf(ca)).filter((i) => i !== -1)
+        );
+      } else {
+        setCorrectIndices([]);
+      }
     } else {
       resetForm();
     }
@@ -130,10 +142,13 @@ export function QuestionSetModal({
       setType(newType);
       if (newType === "text") {
         setCorrectAnswer("");
+        setCorrectIndices([]);
       } else if (newType === "checkbox") {
         setCorrectAnswer([]);
+        setCorrectIndices([]);
       } else {
         setCorrectAnswer(options[0] || "");
+        setCorrectIndices([]);
       }
     },
     [options]
@@ -175,18 +190,24 @@ export function QuestionSetModal({
         return ca === removed ? next[0] || "" : ca;
       });
 
+      // Update index-based tracking: remove the deleted index, decrement higher ones
+      setCorrectIndices((prev) =>
+        prev
+          .filter((i) => i !== index)
+          .map((i) => (i > index ? i - 1 : i))
+      );
+
       return next;
     });
   }, []);
 
-  const handleToggleCheckboxAnswer = useCallback(function toggleAnswer(
-    option: string,
+  const handleToggleCheckboxIndex = useCallback(function toggleIndex(
+    index: number,
     checked: boolean
   ) {
-    setCorrectAnswer((prev) => {
-      const arr = Array.isArray(prev) ? prev : [];
-      return checked ? [...arr, option] : arr.filter((a) => a !== option);
-    });
+    setCorrectIndices((prev) =>
+      checked ? [...prev, index] : prev.filter((i) => i !== index)
+    );
   }, []);
 
   // Validation — pure function, no side effects
@@ -199,7 +220,7 @@ export function QuestionSetModal({
         return "Select a correct answer";
       if (
         type === "checkbox" &&
-        (!Array.isArray(correctAnswer) || correctAnswer.length === 0)
+        correctIndices.length === 0
       )
         return "Select at least one correct answer";
     } else {
@@ -219,7 +240,9 @@ export function QuestionSetModal({
         type !== "text"
           ? options.map((o) => o.trim()).filter(Boolean)
           : undefined,
-      correctAnswer: Array.isArray(correctAnswer)
+      correctAnswer: type === "checkbox"
+        ? correctIndices.map((i) => options[i]?.trim()).filter(Boolean)
+        : Array.isArray(correctAnswer)
         ? correctAnswer.map((a) => a.trim())
         : correctAnswer.trim(),
     };
@@ -331,8 +354,7 @@ export function QuestionSetModal({
                 const letter = String.fromCharCode(65 + index);
                 const isCorrect =
                   type === "checkbox"
-                    ? Array.isArray(correctAnswer) &&
-                      correctAnswer.includes(option)
+                    ? correctIndices.includes(index)
                     : correctAnswer === option;
 
                 return (
@@ -347,8 +369,8 @@ export function QuestionSetModal({
                             <Checkbox
                               checked={isCorrect}
                               onCheckedChange={(checked) =>
-                                handleToggleCheckboxAnswer(
-                                  option,
+                                handleToggleCheckboxIndex(
+                                  index,
                                   checked === true
                                 )
                               }
