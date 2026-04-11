@@ -114,6 +114,6 @@ If a candidate loses internet during an exam, I would preserve the attempt local
 - GitHub repository: [Click Here](https://github.com/rashedsarder13/online-assessment-platform)
 - README with setup instructions: included
 - Additional question answers: included
-- Live demo link: online-assessment-akij-sarder.vercel.app
+- Live demo link: [Click Here](https://online-assessment-akij-sarder.vercel.app/)
 - Video recording link: [Video Link](https://drive.google.com/file/d/17Kpmr_Ix1bp_Hkum3WH3wLJhbDQvIMwZ/view?usp=sharing)
 - Backend/API integration bonus: included (mock API routes)
