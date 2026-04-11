@@ -38,6 +38,35 @@ Simplified online assessment platform built with Next.js for the Akij iBOS front
 - Candidate assignments generated from the mock candidate pool
 - Submission API stores answers, violations, and computed results
 
+## Requirement Coverage (Final Check)
+
+### Employer panel
+
+- Login page with mock auth and dashboard redirect: done
+- Dashboard with exam cards (name, candidates, question sets, slots, view candidates): done
+- Create Online Test multi-step flow:
+- Step 1 fields (title, candidates, slots, question sets, question type, start/end time, duration): done
+- Step 2 question set modal (add, edit, delete; radio/checkbox/text): done
+
+### Candidate panel
+
+- Login page with mock auth: done
+- Dashboard cards (duration, questions, negative marking, start action): done
+- Exam screen (timer, manual submit, auto-submit on timeout, behavior tracking): done
+
+### Technical requirements
+
+- Next.js + React: done
+- State management with Zustand: done
+- Forms with React Hook Form: done
+- Validation with Zod: done
+- UI with Tailwind + ShadCN: done
+- API handling with Axios wrappers: done
+
+### Bonus (extra points)
+
+- Backend/API integration implemented via Next.js API routes and shared in-memory mock database: done
+
 ## Setup
 
 ### Prerequisites
@@ -53,6 +82,16 @@ pnpm dev
 ```
 
 Open http://localhost:3000.
+
+### Production build check
+
+```bash
+pnpm build
+```
+
+Build status: passing.
+
+Note: `pnpm lint` currently fails because `eslint` binary is not installed in dependencies.
 
 ## Demo Credentials
 
@@ -101,13 +140,22 @@ If a candidate loses internet during an exam, I would preserve the attempt local
 
 ## Deliverables
 
-- Repository: this workspace
-- README: included here
-- Additional question answers: included above
-- Live demo link: pending deployment
-- Video recording link: pending recording
+- GitHub repository: add your public/private repo URL here
+- README with setup instructions: included
+- Additional question answers: included
+- Live demo link: add deployed URL here (Vercel recommended)
+- Video recording link: add Loom/Drive URL here
+- Backend/API integration bonus: included (mock API routes)
 
 ## Suggested Submission Additions
 
 - Add the deployed app URL after publishing to Vercel or a similar host.
 - Add a short screen-recording link covering employer flow, candidate flow, and the warning/timeout behavior.
+
+## Submission Checklist
+
+- Replace placeholder repository URL in this README
+- Add live demo URL
+- Add video recording URL
+- Push latest code and verify main branch builds
+- Include screenshots in PR/README (optional but recommended)
