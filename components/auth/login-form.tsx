@@ -96,7 +96,7 @@ export function LoginForm({ role }: LoginFormProps) {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Login header bar */}
-      <header className="bg-navy text-navy-foreground">
+      <header className="bg-white text-foreground border-b px-4 md:px-8">
         <div className="container flex h-14 items-center justify-between">
           <Image
             src="/logo-and-icons/header-logo.png"
@@ -106,7 +106,7 @@ export function LoginForm({ role }: LoginFormProps) {
             className="h-8 w-auto"
             priority
           />
-          <span className="text-sm font-medium text-white">Akij Resource</span>
+          <span className="text-sm font-medium text-foreground">Akij Resource</span>
           <div className="w-24" />
         </div>
       </header>

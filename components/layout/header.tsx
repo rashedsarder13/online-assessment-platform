@@ -22,6 +22,12 @@ export function Header({ navLabel }: HeaderProps) {
   const router = useRouter();
   const { user, logout, isAuthenticated } = useAuthStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const logoHref =
+    isAuthenticated && user
+      ? user.role === "employer"
+        ? "/employer/dashboard"
+        : "/candidate/dashboard"
+      : "/";
 
   // Closure: handleLogout captures router and logout from outer scope
   const handleLogout = useCallback(
@@ -53,7 +59,7 @@ export function Header({ navLabel }: HeaderProps) {
       <div className="container flex h-14 items-center justify-between">
         {/* Logo */}
         <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center shrink-0">
+          <Link href={logoHref} className="flex items-center shrink-0">
             <Image
               src="/logo-and-icons/header-logo.png"
               alt="AKIJ RESOURCE"

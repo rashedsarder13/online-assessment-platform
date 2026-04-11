@@ -140,22 +140,9 @@ If a candidate loses internet during an exam, I would preserve the attempt local
 
 ## Deliverables
 
-- GitHub repository: add your public/private repo URL here
+- GitHub repository: https://github.com/rashedsarder13/online-assessment-platform
 - README with setup instructions: included
 - Additional question answers: included
-- Live demo link: add deployed URL here (Vercel recommended)
+- Live demo link: online-assessment-akij-sarder.vercel.app
 - Video recording link: add Loom/Drive URL here
 - Backend/API integration bonus: included (mock API routes)
-
-## Suggested Submission Additions
-
-- Add the deployed app URL after publishing to Vercel or a similar host.
-- Add a short screen-recording link covering employer flow, candidate flow, and the warning/timeout behavior.
-
-## Submission Checklist
-
-- Replace placeholder repository URL in this README
-- Add live demo URL
-- Add video recording URL
-- Push latest code and verify main branch builds
-- Include screenshots in PR/README (optional but recommended)
