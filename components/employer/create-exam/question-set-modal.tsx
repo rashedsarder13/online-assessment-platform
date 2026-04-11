@@ -292,7 +292,7 @@ export function QuestionSetModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto p-0">
+      <DialogContent className="w-full sm:max-w-4xl max-h-[85vh] overflow-y-auto p-0">
         <DialogTitle className="border-b px-6 py-4 font-bold"></DialogTitle>
         <div className="p-6 space-y-5">
           {/* Header row: Question N  |  Score  |  Type dropdown  |  Delete */}
